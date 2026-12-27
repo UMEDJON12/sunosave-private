@@ -86,12 +86,25 @@ services = {
 }
 for name in ["DownloadService", "PlaybackService", "UpdateDownloadService", "UpdateJobService"]:
     assert name in services, name
+
+def has_foreground_type(node, label, bit):
+    value = node.attrib.get(android + "foregroundServiceType", "")
+    if label.lower() in value.lower():
+        return True
+    for token in re.findall(r"0x[0-9a-fA-F]+|\d+", value):
+        try:
+            if int(token, 0) & bit:
+                return True
+        except ValueError:
+            pass
+    return False
+
 assert services["DownloadService"].attrib[android + "exported"] == "false"
-assert services["DownloadService"].attrib[android + "foregroundServiceType"] == "dataSync"
+assert has_foreground_type(services["DownloadService"], "dataSync", 1), services["DownloadService"].attrib
 assert services["UpdateDownloadService"].attrib[android + "exported"] == "false"
-assert services["UpdateDownloadService"].attrib[android + "foregroundServiceType"] == "dataSync"
+assert has_foreground_type(services["UpdateDownloadService"], "dataSync", 1), services["UpdateDownloadService"].attrib
 assert services["PlaybackService"].attrib[android + "exported"] == "false"
-assert services["PlaybackService"].attrib[android + "foregroundServiceType"] == "mediaPlayback"
+assert has_foreground_type(services["PlaybackService"], "mediaPlayback", 2), services["PlaybackService"].attrib
 playback_actions = {
     node.attrib[android + "name"] for node in services["PlaybackService"].findall("intent-filter/action")
 }

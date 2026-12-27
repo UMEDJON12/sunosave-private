@@ -66,7 +66,7 @@ object CoverLoader {
             response.use {
                 if (it.isRedirect) {
                     val location = it.header("Location") ?: return null
-                    url = url.resolve(location)?.let(::trusted) ?: return null
+                    url = url.resolve(location)?.toString()?.let(::trusted) ?: return null
                     return@use
                 }
                 if (it.code !in 200..206) return null

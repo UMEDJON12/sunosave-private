@@ -132,7 +132,7 @@ class SunoExtractor(context: Context) {
             try {
                 if (response.isRedirect) {
                     val location = response.header("Location") ?: throw SunoException(ErrorCode.SUNO_CHANGED)
-                    target = target.resolve(location)?.let(::pageUrl) ?: throw SunoException(ErrorCode.SUNO_CHANGED)
+                    target = target.resolve(location)?.toString()?.let(::pageUrl) ?: throw SunoException(ErrorCode.SUNO_CHANGED)
                     continue
                 }
                 val body = response.body ?: throw SunoException(ErrorCode.SUNO_CHANGED)

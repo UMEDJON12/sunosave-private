@@ -359,7 +359,7 @@ class DownloadService : Service() {
             try {
                 if (response.isRedirect) {
                     val location = response.header("Location") ?: throw SunoException(ErrorCode.SUNO_CHANGED)
-                    url = url.resolve(location)?.let(::mediaUrl) ?: throw SunoException(ErrorCode.SUNO_CHANGED)
+                    url = url.resolve(location)?.toString()?.let(::mediaUrl) ?: throw SunoException(ErrorCode.SUNO_CHANGED)
                     continue
                 }
                 if (response.code !in 200..206) {
@@ -439,7 +439,7 @@ class DownloadService : Service() {
                 call.execute().use { response ->
                     if (response.isRedirect) {
                         val location = response.header("Location") ?: return null
-                        current = current.resolve(location)?.let(::mediaUrl) ?: return null
+                        current = current.resolve(location)?.toString()?.let(::mediaUrl) ?: return null
                         return@use
                     }
                     if (response.code !in 200..206) return null

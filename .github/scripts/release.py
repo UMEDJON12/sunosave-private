@@ -45,6 +45,7 @@ allowed = {
     "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
     "android.permission.REQUEST_INSTALL_PACKAGES",
     "android.permission.WRITE_EXTERNAL_STORAGE",
+    "com.sunosave.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
 }
 assert set(permissions) <= allowed, sorted(set(permissions) - allowed)
 for required in [

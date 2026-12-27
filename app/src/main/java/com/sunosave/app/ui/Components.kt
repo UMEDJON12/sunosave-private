@@ -1,7 +1,9 @@
 package com.sunosave.app.ui
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.text.format.Formatter
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,6 +34,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -40,13 +44,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
 import com.sunosave.app.AudioFormat
 import com.sunosave.app.ErrorCode
 import com.sunosave.app.R
@@ -101,6 +106,19 @@ fun CoverImage(
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(18.dp),
 ) {
+    val context = LocalContext.current
+    val key = when (model) {
+        is java.io.File -> model.absolutePath
+        is String -> model
+        null -> ""
+        else -> model.toString()
+    }
+    val bitmap by produceState<Bitmap?>(
+        initialValue = CoverLoader.cached(key),
+        key1 = key,
+    ) {
+        value = if (model != null) CoverLoader.load(context, model) else null
+    }
     Box(
         modifier = modifier
             .clip(shape)
@@ -113,9 +131,9 @@ fun CoverImage(
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(32.dp),
         )
-        if (model != null) {
-            AsyncImage(
-                model = model,
+        bitmap?.let { image ->
+            Image(
+                bitmap = image.asImageBitmap(),
                 contentDescription = description,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.matchParentSize(),

@@ -462,6 +462,11 @@ private fun DownloadProgressCard(
         } else {
             stringResource(R.string.home_downloading)
         }
+        DownloadPhase.DECRYPTING -> if (percent >= 0) {
+            stringResource(R.string.home_decrypting_progress, percent)
+        } else {
+            stringResource(R.string.home_decrypting)
+        }
         DownloadPhase.CONVERTING -> if (percent >= 0) {
             stringResource(R.string.home_converting_progress, percent)
         } else {
@@ -481,8 +486,11 @@ private fun DownloadProgressCard(
             if (bucket > lastBucket) {
                 lastBucket = bucket
                 val progress = context.getString(
-                    if (state.phase == DownloadPhase.CONVERTING) R.string.home_converting_progress
-                    else R.string.home_download_progress,
+                    when (state.phase) {
+                        DownloadPhase.CONVERTING -> R.string.home_converting_progress
+                        DownloadPhase.DECRYPTING -> R.string.home_decrypting_progress
+                        else -> R.string.home_download_progress
+                    },
                     percent,
                 )
                 view.announceForAccessibility(progress)

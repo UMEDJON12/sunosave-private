@@ -15,6 +15,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import com.sunosave.app.AudioFormat
+import com.sunosave.app.AudioSource
 import com.sunosave.app.DownloadPhase
 import com.sunosave.app.ErrorCode
 import com.sunosave.app.MainActivity
@@ -24,6 +25,7 @@ import com.sunosave.app.SunoException
 import com.sunosave.app.TrackEntity
 import com.sunosave.app.TrackSource
 import com.sunosave.app.data.SunoDatabase
+import com.sunosave.app.extract.SunoLinks
 import com.sunosave.app.localizedBaseContext
 import com.sunosave.app.messageRes
 import com.sunosave.app.toErrorCode
@@ -38,9 +40,12 @@ import kotlinx.coroutines.withContext
 import okhttp3.Call
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
+import org.json.JSONObject
 import java.io.IOException
 import java.util.Locale
 import java.util.UUID
@@ -230,13 +235,18 @@ class DownloadService : Service() {
         var lastError: SunoException? = null
         for ((index, candidate) in candidates.withIndex()) {
             checkActive()
-            val sourceFile = File(workDir, "source-$index.bin")
+            var sourceFile = File(workDir, "source-$index.bin")
             try {
                 updateState(DownloadPhase.DOWNLOADING, -1)
                 downloadMedia(candidate.url, sourceFile)
                 checkActive()
-                val kind = detectKind(sourceFile, candidate.url)
-                    ?: throw SunoException(ErrorCode.TRACK_UNAVAILABLE)
+                var kind = detectKind(sourceFile, candidate.url)
+                if (kind == null && mayBeMangoCandidate(candidate)) {
+                    val decrypted = decryptMangoAudio(sourceFile, workDir, index)
+                    sourceFile = decrypted
+                    kind = detectKind(sourceFile, candidate.url)
+                }
+                if (kind == null) throw SunoException(ErrorCode.TRACK_UNAVAILABLE)
                 if (request.format == AudioFormat.MP3 && kind == SourceKind.MP3) {
                     return FinalAudio(sourceFile, TrackSource.ORIGINAL_MP3, AudioFormat.MP3)
                 }
@@ -375,7 +385,8 @@ class DownloadService : Service() {
                 val body = response.body ?: throw SunoException(ErrorCode.TRACK_UNAVAILABLE)
                 val contentType = response.header("Content-Type").orEmpty()
                 if (contentType.startsWith("text/", ignoreCase = true) ||
-                    contentType.contains("json", ignoreCase = true)
+                    contentType.contains("json", ignoreCase = true) ||
+                    contentType.contains("xml", ignoreCase = true)
                 ) {
                     throw SunoException(ErrorCode.TRACK_UNAVAILABLE)
                 }
@@ -477,6 +488,102 @@ class DownloadService : Service() {
         return if (target.isFile && target.length() > 0L) target else null
     }
 
+    private data class MangoRights(val key: String, val iv: String, val glt: String)
+
+    private fun mayBeMangoCandidate(candidate: AudioSource): Boolean {
+        val path = candidate.url.substringBefore('?').lowercase(Locale.ROOT)
+        val contentType = candidate.contentType.orEmpty().lowercase(Locale.ROOT)
+        return candidate.kind == SourceKind.M4A_OPUS ||
+            path.endsWith(".m4a") ||
+            contentType.contains("m4a") ||
+            contentType.contains("opus")
+    }
+
+    private fun decryptMangoAudio(encrypted: File, workDir: File, index: Int): File {
+        val clipId = request.clipId.ifBlank {
+            SunoLinks.extractClipId(request.pageUrl).orEmpty()
+        }
+        if (clipId.isBlank()) throw SunoException(ErrorCode.DECRYPTION)
+        updateState(DownloadPhase.DECRYPTING, -1)
+        val rights = fetchMangoRights(clipId)
+        val unwrapped = try {
+            MangoDecryptor.unwrapRights(rights.key, rights.iv, rights.glt, clipId)
+        } catch (error: Throwable) {
+            if (error is OutOfMemoryError) throw error
+            throw SunoException(ErrorCode.DECRYPTION, cause = error)
+        }
+        val output = File(workDir, "decrypted-$index.m4a")
+        try {
+            MangoDecryptor.decryptFile(
+                input = encrypted,
+                output = output,
+                key = unwrapped.key,
+                iv = unwrapped.iv,
+                checkActive = ::checkActive,
+            ) { percent ->
+                updateState(DownloadPhase.DECRYPTING, percent.coerceAtMost(99))
+            }
+            if (!MangoDecryptor.isPlayableContainer(output)) {
+                throw SunoException(ErrorCode.DECRYPTION)
+            }
+            updateState(DownloadPhase.DECRYPTING, 100)
+            return output
+        } catch (error: Throwable) {
+            output.delete()
+            if (error is OutOfMemoryError) throw error
+            throw when (error) {
+                is SunoException -> error
+                is CancellationException -> error
+                else -> SunoException(ErrorCode.DECRYPTION, cause = error)
+            }
+        }
+    }
+
+    private fun fetchMangoRights(clipId: String): MangoRights {
+        val payload = JSONObject()
+            .put(
+                "content_params",
+                JSONObject()
+                    .put("content_id", clipId)
+                    .put("content_type", "clip"),
+            )
+            .toString()
+        val jsonType = "application/json".toMediaType()
+        var networkError: IOException? = null
+        for (host in listOf("studio-api.prod.suno.com", "studio-api-prod.suno.com")) {
+            val request = Request.Builder()
+                .url("https://$host/api/mango/rights")
+                .header("User-Agent", USER_AGENT)
+                .header("Referer", "https://suno.com/")
+                .header("Origin", "https://suno.com")
+                .header("Accept", "application/json")
+                .post(payload.toRequestBody(jsonType))
+                .build()
+            val call = http.newCall(request)
+            currentCall = call
+            try {
+                call.execute().use { response ->
+                    if (response.isSuccessful) {
+                        val body = response.body?.string().orEmpty()
+                        val json = runCatching { JSONObject(body) }.getOrNull()
+                        val key = json?.optString("key").orEmpty()
+                        val iv = json?.optString("iv").orEmpty()
+                        val glt = json?.optString("glt").orEmpty()
+                        if (key.isNotBlank() && iv.isNotBlank() && glt.isNotBlank()) {
+                            return MangoRights(key, iv, glt)
+                        }
+                    }
+                }
+            } catch (error: IOException) {
+                if (cancelled.get()) throw CancellationException("Cancelled")
+                networkError = error
+            } finally {
+                currentCall = null
+            }
+        }
+        throw SunoException(if (networkError != null) ErrorCode.NETWORK else ErrorCode.DECRYPTION)
+    }
+
     private fun detectKind(file: File, rawUrl: String): SourceKind? {
         if (file.length() <= 0L) return null
         val head = ByteArray(16)
@@ -514,15 +621,7 @@ class DownloadService : Service() {
         ) {
             return SourceKind.UNKNOWN
         }
-        val path = rawUrl.substringBefore('?').lowercase(Locale.ROOT)
-        return when {
-            path.endsWith(".mp3") -> SourceKind.MP3
-            path.endsWith(".wav") -> SourceKind.WAV
-            path.endsWith(".m4a") -> SourceKind.M4A_OPUS
-            path.endsWith(".webm") -> SourceKind.WEBM
-            path.endsWith(".mp4") -> SourceKind.MP4_VIDEO
-            else -> SourceKind.UNKNOWN
-        }
+        return null
     }
 
     private fun mediaUrl(raw: String): HttpUrl? {
@@ -594,6 +693,7 @@ class DownloadService : Service() {
         val heading = when (phase) {
             DownloadPhase.PREPARING -> getString(R.string.notif_preparing, request.title)
             DownloadPhase.DOWNLOADING -> getString(R.string.notif_downloading, request.title)
+            DownloadPhase.DECRYPTING -> getString(R.string.notif_decrypting, request.title)
             DownloadPhase.CONVERTING -> getString(R.string.notif_converting, request.title)
             DownloadPhase.SAVING -> getString(R.string.notif_saving, request.title)
         }

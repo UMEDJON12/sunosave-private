@@ -7,7 +7,7 @@ import java.io.IOException
 
 enum class TrackSource { ORIGINAL_WAV, EXPORTED_WAV, ORIGINAL_MP3, CONVERTED_MP3 }
 enum class SortMode { DATE, TITLE }
-enum class DownloadPhase { PREPARING, DOWNLOADING, CONVERTING, SAVING }
+enum class DownloadPhase { PREPARING, DOWNLOADING, DECRYPTING, CONVERTING, SAVING }
 
 data class AudioSource(
     val url: String,
@@ -92,6 +92,7 @@ enum class ErrorCode {
     MEMORY,
     CANCELLED,
     CONVERSION,
+    DECRYPTION,
     UNKNOWN,
     FILE_MISSING,
     WEBVIEW,

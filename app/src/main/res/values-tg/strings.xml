@@ -215,4 +215,8 @@
     <string name="toast_storage_permission">Барои нигоҳ доштани файлҳо иҷозати ҳофиза лозим аст.</string>
     <string name="toast_txt_fallback">Матн дар Download/SunoSave нигоҳ дошта шуд.</string>
     <string name="toast_install_permission">Иҷозати насби барномаҳоро диҳед ва аз нав кӯшиш кунед.</string>
+    <string name="error_decryption">Ҷараёни овози Suno-ро рамзкушоӣ кардан нашуд.</string>
+    <string name="home_decrypting">Рамзкушоии овоз…</string>
+    <string name="home_decrypting_progress">Рамзкушой %1$d%%</string>
+    <string name="notif_decrypting">Рамзкушоии %1$s</string>
 </resources>

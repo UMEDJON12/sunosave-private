@@ -215,4 +215,8 @@
     <string name="toast_storage_permission">Storage permission is required to save files.</string>
     <string name="toast_txt_fallback">Lyrics were saved in Download/SunoSave.</string>
     <string name="toast_install_permission">Allow app installation and try again.</string>
+    <string name="error_decryption">Could not decrypt the Suno audio stream.</string>
+    <string name="home_decrypting">Decrypting audio…</string>
+    <string name="home_decrypting_progress">Decrypting %1$d%%</string>
+    <string name="notif_decrypting">Decrypting %1$s</string>
 </resources>

@@ -215,4 +215,8 @@
     <string name="toast_storage_permission">Для сохранения файлов нужно разрешение на хранилище.</string>
     <string name="toast_txt_fallback">Текст сохранён в Download/SunoSave.</string>
     <string name="toast_install_permission">Разрешите установку приложений и повторите попытку.</string>
+    <string name="error_decryption">Не удалось расшифровать аудиопоток Suno.</string>
+    <string name="home_decrypting">Расшифровка аудио…</string>
+    <string name="home_decrypting_progress">Расшифровка %1$d%%</string>
+    <string name="notif_decrypting">Расшифровка %1$s</string>
 </resources>

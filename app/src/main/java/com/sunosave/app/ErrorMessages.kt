@@ -16,6 +16,7 @@ fun ErrorCode.messageRes(): Int = when (this) {
     ErrorCode.MEMORY -> R.string.error_memory
     ErrorCode.CANCELLED -> R.string.error_cancelled
     ErrorCode.CONVERSION -> R.string.error_conversion
+    ErrorCode.DECRYPTION -> R.string.error_decryption
     ErrorCode.FILE_MISSING -> R.string.error_file_missing
     ErrorCode.DOWNLOAD_FAILED -> R.string.error_download_failed
     ErrorCode.UPDATE_CHECK -> R.string.error_update_check

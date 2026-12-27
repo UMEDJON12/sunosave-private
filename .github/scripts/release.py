@@ -84,8 +84,8 @@ services = {
     node.attrib.get(android + "name", "").split(".")[-1]: node
     for node in application.findall("service")
 }
-for name in ["DownloadService", "PlaybackService", "UpdateDownloadService", "UpdateJobService"]:
-    assert name in services, name
+for service_name in ["DownloadService", "PlaybackService", "UpdateDownloadService", "UpdateJobService"]:
+    assert service_name in services, service_name
 
 def has_foreground_type(node, label, bit):
     value = node.attrib.get(android + "foregroundServiceType", "")
@@ -226,6 +226,8 @@ update = {
     "changelog": notes["ru"],
     "changelogs": notes,
 }
+assert update["versionName"] == expected_version
+assert update["apkUrl"].endswith(f"/v{expected_version}/SunoSave-{expected_version}.apk")
 Path("update.json").write_text(json.dumps(update, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 print(f"Certificate SHA-256: {fingerprint}")

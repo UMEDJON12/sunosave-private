@@ -133,7 +133,7 @@ fun LibraryScreen(viewModel: SunoViewModel) {
                         label = stringResource(R.string.library_sort_date),
                         selected = viewModel.sortMode == SortMode.DATE,
                         onClick = {
-                            viewModel.setSortMode(SortMode.DATE)
+                            viewModel.changeSortMode(SortMode.DATE)
                             sortExpanded = false
                         },
                     )
@@ -141,7 +141,7 @@ fun LibraryScreen(viewModel: SunoViewModel) {
                         label = stringResource(R.string.library_sort_title),
                         selected = viewModel.sortMode == SortMode.TITLE,
                         onClick = {
-                            viewModel.setSortMode(SortMode.TITLE)
+                            viewModel.changeSortMode(SortMode.TITLE)
                             sortExpanded = false
                         },
                     )

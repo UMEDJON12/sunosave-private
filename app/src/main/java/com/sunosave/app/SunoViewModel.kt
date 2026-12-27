@@ -239,7 +239,7 @@ class SunoViewModel(app: Application) : AndroidViewModel(app) {
         query.value = value
     }
 
-    fun setSortMode(mode: SortMode) {
+    fun changeSortMode(mode: SortMode) {
         sortMode = mode
         sort.value = mode
     }

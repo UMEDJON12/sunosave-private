@@ -1,0 +1,124 @@
+name: SunoSave release
+on:
+  workflow_dispatch:
+    inputs:
+      publish_private_release:
+        type: boolean
+        default: true
+      create_public_draft:
+        type: boolean
+        default: true
+permissions:
+  contents: read
+concurrency:
+  group: sunosave-release
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main' && github.repository == 'UMEDJON12/sunosave-private'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      VAULT: UMEDJON12/umedjon-private-backups
+      UPDATES: UMEDJON12/sunosave-updates
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: sunosave-gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            sunosave-gradle-${{ runner.os }}-
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: false
+      - name: Prepare Android SDK and version
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.0.0" >/dev/null
+          echo "BT=$ANDROID_HOME/build-tools/36.0.0" >> "$GITHUB_ENV"
+          version=$(awk -F'"' '/versionName =/ { print $2 }' app/build.gradle.kts)
+          [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "APK=SunoSave-$version.apk" >> "$GITHUB_ENV"
+          echo "TAG=sunosave-$version-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_ENV"
+          echo "SOURCE_DIR=$RUNNER_TEMP/secure" >> "$GITHUB_ENV"
+      - name: Unit tests
+        run: ./gradlew --build-cache testDebugUnitTest
+      - name: Signed release with R8
+        env:
+          P12: ${{ secrets.SIGNING_P12_B64 }}
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+          SIGNING_PATH: ${{ runner.temp }}/secure/release.p12
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p "$SOURCE_DIR"
+          printf '%s' "$P12" | base64 -d > "$SIGNING_PATH"
+          printf '%s' "$SIGNING_PASSWORD" > "$SOURCE_DIR/password"
+          unset P12
+          ./gradlew --build-cache assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk "$APK"
+      - name: Verify signature and Post-R8
+        run: |
+          set -euo pipefail
+          "$BT/apksigner" verify --verbose --print-certs "$APK" > "$RUNNER_TEMP/cert"
+          "$BT/aapt2" dump badging "$APK" > "$RUNNER_TEMP/info"
+          "$BT/aapt2" dump resources "$APK" > "$RUNNER_TEMP/resources.txt"
+          APKANALYZER="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
+          "$APKANALYZER" manifest print "$APK" > "$RUNNER_TEMP/manifest.xml"
+          "$APKANALYZER" dex packages --defined-only "$APK" > "$RUNNER_TEMP/dex-packages.txt"
+          APKANALYZER="$APKANALYZER" python3 .github/scripts/release.py "$APK" "$RUNNER_TEMP/info" "$RUNNER_TEMP/cert" "$VERSION" "$RUNNER_TEMP/resources.txt" "$RUNNER_TEMP/dex-packages.txt"
+      - name: Archive source and signing identity in verified private repository
+        if: inputs.publish_private_release
+        env:
+          GH_TOKEN: ${{ secrets.PRIVATE_BACKUP_TOKEN }}
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/$VAULT --jq '.visibility')" = private
+          zip="$SOURCE_DIR/SunoSave-$VERSION-Full-Source-PRIVATE.zip"
+          git archive --format=zip HEAD -o "$zip"
+          (cd "$SOURCE_DIR" && zip -q "$zip" release.p12 password)
+          test "$(gh api repos/$VAULT --jq '.private')" = true
+          gh release create "$TAG" -R "$VAULT" --title "SunoSave $VERSION" --notes "$GITHUB_SHA" "$APK" "$zip" >> "$GITHUB_STEP_SUMMARY"
+          echo "https://github.com/$VAULT/releases/download/$TAG/$(basename "$zip")" >> "$GITHUB_STEP_SUMMARY"
+      - name: Send to private Telegram forum
+        if: inputs.publish_private_release
+        continue-on-error: true
+        timeout-minutes: 6
+        env:
+          APP_NAME: SunoSave
+          VERIFIED_APK: ${{ env.APK }}
+          TG_ARCHIVE_API_ID: ${{ secrets.TG_ARCHIVE_API_ID }}
+          TG_ARCHIVE_API_HASH: ${{ secrets.TG_ARCHIVE_API_HASH }}
+          TG_ARCHIVE_SESSION: ${{ secrets.TG_ARCHIVE_SESSION }}
+          TG_ARCHIVE_CHAT_ID: ${{ secrets.TG_ARCHIVE_CHAT_ID }}
+          TG_ARCHIVE_TOPIC_ID: ${{ secrets.TG_ARCHIVE_TOPIC_ID }}
+        run: |
+          set -euo pipefail
+          python3 -I -m venv "$RUNNER_TEMP/tg"
+          "$RUNNER_TEMP/tg/bin/python" -I -m pip install -q --no-cache-dir --require-hashes -r .github/scripts/archive.txt
+          "$RUNNER_TEMP/tg/bin/python" -I .github/scripts/archive_telegram.py
+      - name: Remove signing material
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/secure" "$RUNNER_TEMP/tg"
+      - name: Draft only in updates repository
+        if: inputs.create_public_draft
+        env:
+          GH_TOKEN: ${{ secrets.UPDATES_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/$UPDATES --jq '.visibility')" = public
+          gh release create "v$VERSION" -R "$UPDATES" --draft --title "SunoSave $VERSION" \
+            --notes "$(jq -r '.changelogs.ru, .changelogs.en' update.json)" "$APK" update.json >> "$GITHUB_STEP_SUMMARY"

@@ -1,6 +1,6 @@
 # SunoSave
 
-Android-приложение для локального сохранения публичных и собственных приватных треков Suno: аудио (MP3 или WAV), текст песни, библиотека, встроенный плеер и MediaSession. Версия 1.0.0, `applicationId` `com.sunosave.app`, minSdk 26, targetSdk 36.
+Android-приложение для локального сохранения публичных и собственных приватных треков Suno: аудио (MP3 или WAV), текст песни, библиотека, встроенный плеер и MediaSession. Версия 1.0.1, `applicationId` `com.sunosave.app`, minSdk 26, targetSdk 36.
 
 ## Возможности
 

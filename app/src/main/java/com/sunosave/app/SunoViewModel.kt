@@ -143,6 +143,17 @@ class SunoViewModel(app: Application) : AndroidViewModel(app) {
     fun completeWebFallback(web: WebExtraction) {
         webFallbackUrl = null
         previewJob?.cancel()
+        if (SunoLinks.normalize(web.url) == null) {
+            previewLoading = false
+            previewError = if (web.url.contains("/sign-in", ignoreCase = true) ||
+                web.url.contains("/login", ignoreCase = true)
+            ) {
+                ErrorCode.LOGIN_REQUIRED
+            } else {
+                ErrorCode.SUNO_CHANGED
+            }
+            return
+        }
         previewLoading = true
         previewError = null
         previewJob = viewModelScope.launch {

@@ -27,6 +27,9 @@ interface TrackDao {
 
     @Query("SELECT * FROM tracks WHERE id = :id")
     suspend fun findById(id: Long): TrackEntity?
+
+    @Query("SELECT COUNT(*) FROM tracks WHERE coverPath = :path AND id != :id")
+    suspend fun countOtherCoverReferences(path: String, id: Long): Int
 }
 
 @Database(entities = [TrackEntity::class], version = 1, exportSchema = false)
@@ -68,8 +71,12 @@ class TrackRepository(context: Context) {
             if (!deleteUri(track.audioUri)) allFilesDeleted = false
             track.txtUri?.let { if (!deleteUri(it)) allFilesDeleted = false }
             track.coverPath?.let { path ->
-                val cover = File(path)
-                if (cover.exists() && !cover.delete()) allFilesDeleted = false
+                val otherReferences = runCatching { dao.countOtherCoverReferences(path, track.id) }
+                    .getOrDefault(1)
+                if (otherReferences == 0) {
+                    val cover = File(path)
+                    if (cover.exists() && !cover.delete()) allFilesDeleted = false
+                }
             }
         }
         dao.delete(track)

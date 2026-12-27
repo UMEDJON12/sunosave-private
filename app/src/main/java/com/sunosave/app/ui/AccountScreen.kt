@@ -384,6 +384,7 @@ private fun WebView.configureAuthWebView() {
         javaScriptCanOpenWindowsAutomatically = true
         setSupportMultipleWindows(true)
         setSafeBrowsingEnabled(true)
+        userAgentString = CHROME_USER_AGENT
     }
     val webView = this
     CookieManager.getInstance().apply {
@@ -394,6 +395,8 @@ private fun WebView.configureAuthWebView() {
 }
 
 private const val SIGN_IN_URL = "https://suno.com/sign-in"
+private const val CHROME_USER_AGENT =
+    "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
 
 private fun allowedAuthNavigation(raw: String): Boolean {
     val uri = runCatching { Uri.parse(raw) }.getOrNull() ?: return false

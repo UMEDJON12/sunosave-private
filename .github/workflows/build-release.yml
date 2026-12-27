@@ -121,4 +121,4 @@ jobs:
           set -euo pipefail
           test "$(gh api repos/$UPDATES --jq '.visibility')" = public
           gh release create "v$VERSION" -R "$UPDATES" --draft --title "SunoSave $VERSION" \
-            --notes "$(jq -r '.changelogs.ru, .changelogs.en' update.json)" "$APK" update.json >> "$GITHUB_STEP_SUMMARY"
+            --notes "$(jq -r '.changelogs.ru, .changelogs.tg, .changelogs.en' update.json)" "$APK" update.json >> "$GITHUB_STEP_SUMMARY"

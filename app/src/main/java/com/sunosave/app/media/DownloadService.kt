@@ -228,6 +228,16 @@ class DownloadService : Service() {
         val textFallback: Boolean,
     )
 
+    /** Rejects truncated/stub audio (a few KB, ~1 s) so the next candidate is tried. */
+    private fun requireFullSize(file: File) {
+        val minBytes = if (request.durationMs > 0) {
+            maxOf(30_000L, request.durationMs / 1000 * 3_000L)
+        } else {
+            60_000L
+        }
+        if (file.length() < minBytes) throw SunoException(ErrorCode.TRACK_UNAVAILABLE)
+    }
+
     private suspend fun prepareAudio(workDir: File): FinalAudio {
         val preview = request.previewLike()
         val candidates = preview.candidates(request.format)
@@ -248,9 +258,11 @@ class DownloadService : Service() {
                 }
                 if (kind == null) throw SunoException(ErrorCode.TRACK_UNAVAILABLE)
                 if (request.format == AudioFormat.MP3 && kind == SourceKind.MP3) {
+                    requireFullSize(sourceFile)
                     return FinalAudio(sourceFile, TrackSource.ORIGINAL_MP3, AudioFormat.MP3)
                 }
                 if (request.format == AudioFormat.WAV && kind == SourceKind.WAV) {
+                    requireFullSize(sourceFile)
                     return FinalAudio(sourceFile, TrackSource.ORIGINAL_WAV, AudioFormat.WAV)
                 }
                 updateState(DownloadPhase.CONVERTING, -1)
@@ -269,6 +281,7 @@ class DownloadService : Service() {
                 converter = null
                 sourceFile.delete()
                 if (!converted.isFile || converted.length() == 0L) throw SunoException(ErrorCode.CONVERSION)
+                requireFullSize(converted)
                 return if (request.format == AudioFormat.MP3) {
                     FinalAudio(converted, TrackSource.CONVERTED_MP3, AudioFormat.MP3)
                 } else {

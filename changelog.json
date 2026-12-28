@@ -1,5 +1,5 @@
 {
-  "ru": "Первый выпуск SunoSave: сохранение песен и текстов Suno по ссылке или через «Поделиться», локальная расшифровка защищённого аудиопотока, MP3 320 кбит/с и WAV, библиотека, встроенный плеер, вход в Suno для приватных треков, темы, три языка и доступность для скринридеров. Вся обработка выполняется локально.",
-  "tg": "Баромади аввали SunoSave: нигоҳ доштани сурудҳо ва матнҳои Suno тавассути пайванд ё «Мубодила», рамзкушоии маҳаллии ҷараёни овозии муҳофизатшуда, MP3 320 kbps ва WAV, китобхона, плеери дарунсохт, даромадан ба Suno барои сурудҳои хусусӣ, мавзӯъҳо, се забон ва дастрасӣ барои скринридерҳо. Ҳама коркард дар ҳамин дастгоҳ анҷом мешавад.",
-  "en": "First SunoSave release: save Suno songs and lyrics from a link or the share sheet, local decryption of Suno's protected audio stream, MP3 320 kbps and WAV, a library, built-in player, Suno sign-in for private tracks, themes, three languages and screen-reader accessibility. All processing happens on the device."
+  "ru": "Исправлено сохранение MP3: файлы больше не получаются пустыми (несколько КБ, ~1 с). Неполные источники отбрасываются, исправлена запись ID3-тегов.",
+  "tg": "Нигоҳдории MP3 ислоҳ шуд: файлҳо дигар холӣ (чанд КБ, ~1 сония) намешаванд. Манбаъҳои нопурра рад карда мешаванд, сабти тегҳои ID3 ислоҳ шуд.",
+  "en": "Fixed MP3 saving: files are no longer tiny (a few KB, ~1 s). Incomplete sources are rejected and ID3 tag writing is fixed."
 }

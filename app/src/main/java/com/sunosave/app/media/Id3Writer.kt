@@ -21,10 +21,10 @@ object Id3Writer {
         val header = byteArrayOf(
             'I'.code.toByte(), 'D'.code.toByte(), '3'.code.toByte(),
             3, 0, 0,
-            synchsafe(frameBytes.size, 3),
-            synchsafe(frameBytes.size, 2),
-            synchsafe(frameBytes.size, 1),
             synchsafe(frameBytes.size, 0),
+            synchsafe(frameBytes.size, 1),
+            synchsafe(frameBytes.size, 2),
+            synchsafe(frameBytes.size, 3),
         )
         output.parentFile?.mkdirs()
         if (output.exists()) output.delete()

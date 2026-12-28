@@ -25,6 +25,9 @@ class Id3WriterTest {
             assertTrue(tagged.size > bytes.size)
             assertEquals("ID3", String(tagged, 0, 3, Charsets.ISO_8859_1))
             assertEquals(3, tagged[3].toInt())
+            val size = (tagged[6].toInt() shl 21) or (tagged[7].toInt() shl 14) or
+                (tagged[8].toInt() shl 7) or tagged[9].toInt()
+            assertEquals(tagged.size - 10 - bytes.size, size)
             val payload = String(tagged, 10, tagged.size - 10 - bytes.size, Charsets.ISO_8859_1)
             assertTrue(payload.contains("TIT2"))
             assertTrue(payload.contains("TPE1"))
